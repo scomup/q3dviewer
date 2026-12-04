@@ -170,7 +170,6 @@ class StaticMeshItem(BaseItem):
 
     def update_two_sided(self, value):
         self.two_sided = value
-        self.need_update_setting = True
         self.notify_changed()
         
     def update_line_width(self, value):
@@ -310,7 +309,7 @@ class StaticMeshItem(BaseItem):
             return
         
         set_uniform(self.program, int(self.enable_lighting), 'if_light')
-        set_uniform(self.program, int(self.two_sided), 'two_sided')
+        set_uniform(self.program, 1, 'two_sided')
         set_uniform(self.program, np.array(self.light_color, dtype=np.float32), 'light_color')
         set_uniform(self.program, float(self.ambient_strength), 'ambient_strength')
         set_uniform(self.program, float(self.diffuse_strength), 'diffuse_strength')
