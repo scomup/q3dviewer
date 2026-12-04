@@ -12,7 +12,7 @@ from q3dviewer.utils import text_to_rgba
 
 
 class LineItem(BaseItem):
-    def __init__(self, width=1, color='#00ff00', line_type='LINE_STRIP'):
+    def __init__(self, width=1, color='#00ff00', line_type='LINE_STRIP', alpha=None):
         """
         line_type: 'LINE_STRIP' or 'LINES'
           LINE_STRIP: draw a connected line strip
@@ -27,9 +27,11 @@ class LineItem(BaseItem):
         self.valid_buff_top = 0
         self.color = color
         try:
-            self.rgb = text_to_rgba(color)
+            r, g, b, c_alpha = text_to_rgba(color)
         except ValueError:
             raise ValueError("Invalid color format. Use mathplotlib color format.")
+        self.alpha = c_alpha if alpha is None else float(alpha)
+        self.rgb = (r, g, b, self.alpha)
 
         self.line_type = GL_LINE_STRIP if line_type == 'LINE_STRIP' else GL_LINES
 
@@ -52,7 +54,8 @@ class LineItem(BaseItem):
 
     def _on_color(self, color):
         try:
-            self.rgb = text_to_rgba(color)
+            r, g, b, _ = text_to_rgba(color)
+            self.rgb = (r, g, b, self.alpha)
             self.color = color
             self.notify_changed()
         except ValueError:
@@ -63,6 +66,11 @@ class LineItem(BaseItem):
 
     def set_width(self, width):
         self.width = width
+        self.notify_changed()
+
+    def set_alpha(self, alpha):
+        self.alpha = float(alpha)
+        self.rgb = (*self.rgb[:3], self.alpha)
         self.notify_changed()
 
     def set_data(self, data, append=False):
@@ -112,6 +120,8 @@ class LineItem(BaseItem):
     def paint(self):
         self.update_render_buffer()
         glEnable(GL_BLEND)
+        if self.alpha < 0.95:
+            glDisable(GL_DEPTH_TEST)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glBindBuffer(GL_ARRAY_BUFFER, self.vbo)
         glEnableClientState(GL_VERTEX_ARRAY)

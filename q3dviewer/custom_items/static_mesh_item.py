@@ -44,6 +44,7 @@ class StaticMeshItem(BaseItem):
         
         # Fixed rendering parameters
         self.enable_lighting = True
+        self.two_sided = True
         self.line_width = 1.0
         self.light_color = [1.0, 1.0, 1.0]
         self.ambient_strength = 0.1
@@ -70,6 +71,12 @@ class StaticMeshItem(BaseItem):
         self.lighting_box.setChecked(self.enable_lighting)
         self.lighting_box.toggled.connect(self.update_enable_lighting)
         layout.addWidget(self.lighting_box)
+
+        # Two-sided rendering toggle
+        self.two_sided_box = QCheckBox("Two-Sided Show")
+        self.two_sided_box.setChecked(self.two_sided)
+        self.two_sided_box.toggled.connect(self.update_two_sided)
+        layout.addWidget(self.two_sided_box)
 
         # Color setting
         label_rgb = QLabel("Color:")
@@ -158,6 +165,11 @@ class StaticMeshItem(BaseItem):
         
     def update_enable_lighting(self, value):
         self.enable_lighting = value
+        self.need_update_setting = True
+        self.notify_changed()
+
+    def update_two_sided(self, value):
+        self.two_sided = value
         self.need_update_setting = True
         self.notify_changed()
         
@@ -298,7 +310,7 @@ class StaticMeshItem(BaseItem):
             return
         
         set_uniform(self.program, int(self.enable_lighting), 'if_light')
-        set_uniform(self.program, 1, 'two_sided')
+        set_uniform(self.program, int(self.two_sided), 'two_sided')
         set_uniform(self.program, np.array(self.light_color, dtype=np.float32), 'light_color')
         set_uniform(self.program, float(self.ambient_strength), 'ambient_strength')
         set_uniform(self.program, float(self.diffuse_strength), 'diffuse_strength')
@@ -332,7 +344,11 @@ class StaticMeshItem(BaseItem):
         glEnable(GL_BLEND)
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         glEnable(GL_DEPTH_TEST)
-        glDisable(GL_CULL_FACE)  # two-sided rendering
+        if self.two_sided:
+            glDisable(GL_CULL_FACE)
+        else:
+            glEnable(GL_CULL_FACE)
+            glCullFace(GL_BACK)
         
         # Set line width
         glLineWidth(self.line_width)
@@ -352,6 +368,7 @@ class StaticMeshItem(BaseItem):
             
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
         glBindVertexArray(0)
+        glDisable(GL_CULL_FACE)
         glDisable(GL_DEPTH_TEST)
         glDisable(GL_BLEND)
         glUseProgram(0)

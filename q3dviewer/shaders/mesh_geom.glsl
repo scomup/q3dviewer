@@ -53,7 +53,7 @@ void main()
     vec3 v2 = gs_in[0].v2;
     vec3 v3 = gs_in[0].v3;
     
-    float eps = 0.0001;
+    float eps = 1e-8;
     
     // Use default light blue color
     vec3 color = vec3(

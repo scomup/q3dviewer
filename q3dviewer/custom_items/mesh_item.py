@@ -71,6 +71,7 @@ class MeshItem(BaseItem):
         
         # Fixed rendering parameters (not adjustable via UI)
         self.enable_lighting = True
+        self.two_sided = True
         self.line_width = 1.0
         self.light_pos = [1.0, 1.0, 1.0]
         self.light_color = [1.0, 1.0, 1.0]
@@ -100,6 +101,12 @@ class MeshItem(BaseItem):
         self.lighting_box.setChecked(self.enable_lighting)
         self.lighting_box.toggled.connect(self.update_enable_lighting)
         layout.addWidget(self.lighting_box)
+
+        # Two-sided rendering toggle
+        self.two_sided_box = QCheckBox("Two-Sided Show")
+        self.two_sided_box.setChecked(self.two_sided)
+        self.two_sided_box.toggled.connect(self.update_two_sided)
+        layout.addWidget(self.two_sided_box)
 
         label_rgb = QLabel("Color:")
         label_rgb.setToolTip("Use hex color, i.e. #FF4500, or named color, i.e. 'red'")
@@ -258,6 +265,11 @@ class MeshItem(BaseItem):
         
     def update_enable_lighting(self, value):
         self.enable_lighting = value
+        self.need_update_setting = True
+        self.notify_changed()
+
+    def update_two_sided(self, value):
+        self.two_sided = value
         self.need_update_setting = True
         self.notify_changed()
         
@@ -501,7 +513,7 @@ class MeshItem(BaseItem):
             return
         # Set fixed uniforms for instanced shaders
         set_uniform(self.program, int(self.enable_lighting), 'if_light')
-        set_uniform(self.program, 1, 'two_sided')
+        set_uniform(self.program, int(self.two_sided), 'two_sided')
 
         set_uniform(self.program, np.array(self.light_color, dtype=np.float32), 'light_color')
         set_uniform(self.program, float(self.ambient_strength), 'ambient_strength')
@@ -544,7 +556,11 @@ class MeshItem(BaseItem):
         else:
             glDepthFunc(GL_LESS)
         
-        glDisable(GL_CULL_FACE)  # two-sided rendering
+        if self.two_sided:
+            glDisable(GL_CULL_FACE)
+        else:
+            glEnable(GL_CULL_FACE)
+            glCullFace(GL_BACK)
         
         # Set line width
         glLineWidth(self.line_width)
@@ -564,6 +580,7 @@ class MeshItem(BaseItem):
             
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL)
         glBindVertexArray(0)
+        glDisable(GL_CULL_FACE)
         glDisable(GL_DEPTH_TEST)
         glDisable(GL_BLEND)
         glUseProgram(0)
