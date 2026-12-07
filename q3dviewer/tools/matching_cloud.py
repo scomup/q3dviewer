@@ -23,6 +23,17 @@ except ImportError:
     exit(1)
 
 
+def load_pcd_with_max(name, max_points=None):
+    """Load a point cloud, optionally limiting the number of points."""
+    cloud = load_pcd(name)
+    if max_points is not None and cloud.size > max_points:
+        print(
+            f"{name} has more than {max_points} points, randomly sampling...")
+        return cloud[np.random.choice(
+            len(cloud), size=max_points, replace=False)]
+    return cloud
+
+
 class CustomDoubleSpinBox(QDoubleSpinBox):
     def __init__(self, decimals=4, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -40,10 +51,12 @@ class CustomDoubleSpinBox(QDoubleSpinBox):
 
 
 class GICPMatchingViewer(q3d.Viewer):
-    def __init__(self, source_cloud, target_cloud, source_cloud_full=None, voxel_size=0.05, **kwargs):
+    def __init__(self, source_cloud, target_cloud, source_name, target_name,
+                 voxel_size=0.05, **kwargs):
         self.source_cloud = source_cloud  # Downsampled for display and ICP
         self.target_cloud = target_cloud  # For display and ICP
-        self.source_cloud_full = source_cloud_full  # Full resolution for saving
+        self.source_name = source_name
+        self.target_name = target_name
         self.voxel_size = voxel_size
         self.normal_radius = 0.1  # Radius for normal estimation
         self.icp_distance = 0.5  # Max correspondence distance for ICP
@@ -131,9 +144,13 @@ class GICPMatchingViewer(q3d.Viewer):
         setting_layout.addWidget(self.gicp_button)
 
         # Save button
-        self.save_button = QPushButton("Save Aligned Cloud")
+        self.save_button = QPushButton("Save Aligned Source Cloud")
         self.save_button.clicked.connect(self.save_aligned)
         setting_layout.addWidget(self.save_button)
+
+        self.save_merged_button = QPushButton("Save Merged Cloud")
+        self.save_merged_button.clicked.connect(self.save_merged)
+        setting_layout.addWidget(self.save_merged_button)
 
         # Connect value changes
         self.box_x.valueChanged.connect(self.apply_transform)
@@ -224,35 +241,54 @@ class GICPMatchingViewer(q3d.Viewer):
         # Update visualization once with final result
         self.apply_transform()
 
-    def save_aligned(self):
-        """Save the aligned source cloud to a PCD file using full resolution data."""
+    def _aligned_source(self, source_cloud):
         # Create transformation matrix
         T = np.eye(4)
         T[:3, :3] = self.R_init
         T[:3, 3] = self.t_init
 
-        # Use full resolution if available, otherwise use downsampled
-        source_to_save = self.source_cloud_full if self.source_cloud_full is not None else self.source_cloud
-
         # Transform point cloud
-        source_transformed = source_to_save.copy()
+        source_transformed = source_cloud.copy()
         xyz = source_transformed['xyz']
         xyz_homogeneous = np.column_stack([xyz, np.ones(len(xyz))])
         xyz_transformed = (T @ xyz_homogeneous.T).T[:, :3]
         source_transformed['xyz'] = xyz_transformed
+        return source_transformed
 
+    def save_aligned(self):
+        """Save the aligned source cloud to a PCD file using full resolution data."""
         # Open file dialog to select save location
         filename, _ = QFileDialog.getSaveFileName(
             self,
-            "Save Aligned Point Cloud",
+            "Save Aligned Source Point Cloud",
             "aligned_source.pcd",
             "PCD Files (*.pcd);;All Files (*)"
         )
 
         if filename:
+            source_transformed = self._aligned_source(load_pcd(self.source_name))
             save_pcd(source_transformed, filename)
             print(f"Saved aligned source cloud to: {filename}")
             print(f"Full resolution points saved: {len(source_transformed)}")
+        else:
+            print("Save cancelled")
+
+    def save_merged(self):
+        """Save the target cloud and aligned source cloud as one PCD file."""
+        filename, _ = QFileDialog.getSaveFileName(
+            self,
+            "Save Merged Point Cloud",
+            "merged_cloud.pcd",
+            "PCD Files (*.pcd);;All Files (*)"
+        )
+
+        if filename:
+            target_cloud = load_pcd(self.target_name)
+            source_cloud = self._aligned_source(load_pcd(self.source_name))
+            merged_cloud = np.concatenate((target_cloud, source_cloud))
+            save_pcd(merged_cloud, filename)
+            print(f"Saved merged cloud to: {filename}")
+            print(f"Points saved: {len(merged_cloud)}")
         else:
             print("Save cancelled")
 
@@ -277,32 +313,22 @@ def main():
 
     # Load point clouds
     print(f"Loading source: {args.source}")
-    source_np_full = load_pcd(args.source)
-    print(f"Source points: {len(source_np_full)}")
+    source_np = load_pcd_with_max(args.source, args.max_points)
+    print(f"Source points: {len(source_np)}")
 
     print(f"Loading target: {args.target}")
-    target_np = load_pcd(args.target)
+    target_np = load_pcd_with_max(args.target, args.max_points)
     print(f"Target points: {len(target_np)}")
-
-    # Downsample source for visualization
-    source_np = source_np_full
-    if source_np_full.size > args.max_points:
-        print(
-            f"Source cloud has more than {args.max_points} points, randomly sampling for visualization...")
-        source_np = source_np_full[np.random.choice(
-            len(source_np_full), size=args.max_points, replace=False)]
-
-    # Downsample target for visualization
-    if target_np.size > args.max_points:
-        print(
-            f"Target cloud has more than {args.max_points} points, randomly sampling for visualization...")
-        target_np = target_np[np.random.choice(
-            len(target_np), size=args.max_points, replace=False)]
 
     # Create interactive viewer
     app = q3d.QApplication(["Matching Cloud"])
-    viewer = GICPMatchingViewer(source_np, target_np, source_np_full, args.voxel_size,
-                                name='Matching Cloud')
+    viewer = GICPMatchingViewer(
+        source_np,
+        target_np,
+        source_name=args.source,
+        target_name=args.target,
+        voxel_size=args.voxel_size,
+        name='Matching Cloud')
 
     # Add visualization items
     grid_item = q3d.GridItem(size=100, spacing=10, color='#00000040')
