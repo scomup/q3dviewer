@@ -303,6 +303,48 @@ class MeshItem(BaseItem):
         self.need_update_setting = True
         self.notify_changed()
 
+    def save_setting(self):
+        return {
+            'wireframe': bool(self.wireframe),
+            'enable_lighting': bool(self.enable_lighting),
+            'two_sided': bool(self.two_sided),
+            'color': self.color,
+            'alpha': float(self.alpha),
+            'line_width': float(self.line_width),
+            'ambient_strength': float(self.ambient_strength),
+            'diffuse_strength': float(self.diffuse_strength),
+            'specular_strength': float(self.specular_strength),
+            'shininess': float(self.shininess),
+            'save_path': self.save_path,
+        }
+
+    def load_setting(self, setting):
+        if not setting:
+            return
+
+        if 'wireframe' in setting:
+            self.update_wireframe(setting['wireframe'])
+        if 'enable_lighting' in setting:
+            self.update_enable_lighting(setting['enable_lighting'])
+        if 'two_sided' in setting:
+            self.update_two_sided(setting['two_sided'])
+        if 'color' in setting:
+            self._on_color(setting['color'])
+        if 'alpha' in setting:
+            self.set_alpha(setting['alpha'])
+        if 'line_width' in setting:
+            self.update_line_width(setting['line_width'])
+        if 'ambient_strength' in setting:
+            self.update_ambient_strength(setting['ambient_strength'])
+        if 'diffuse_strength' in setting:
+            self.update_diffuse_strength(setting['diffuse_strength'])
+        if 'specular_strength' in setting:
+            self.update_specular_strength(setting['specular_strength'])
+        if 'shininess' in setting:
+            self.update_shininess(setting['shininess'])
+        if 'save_path' in setting:
+            self.set_save_path(setting['save_path'])
+
     def set_data(self, data):
         """Forward to set_incremental_data."""
         self.set_incremental_data(data)
