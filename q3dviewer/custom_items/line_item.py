@@ -7,7 +7,9 @@ from q3dviewer.base_item import BaseItem
 from OpenGL.GL import *
 import numpy as np
 import threading
-from q3dviewer.Qt.QtWidgets import QLabel, QLineEdit, QDoubleSpinBox
+from q3dviewer.Qt.QtCore import Qt
+from q3dviewer.Qt.QtWidgets import (
+    QLabel, QLineEdit, QDoubleSpinBox, QSlider, QHBoxLayout)
 from q3dviewer.utils import text_to_rgba
 
 
@@ -52,6 +54,18 @@ class LineItem(BaseItem):
         spinbox_width.valueChanged.connect(self.set_width)
         layout.addWidget(spinbox_width)
 
+        alpha_layout = QHBoxLayout()
+        alpha_label = QLabel("Alpha:")
+        alpha_layout.addWidget(alpha_label)
+        self.alpha_slider = QSlider()
+        self.alpha_slider.setOrientation(Qt.Horizontal)
+        self.alpha_slider.setRange(0, 100)
+        self.alpha_slider.setValue(int(self.alpha * 100))
+        self.alpha_slider.valueChanged.connect(
+            lambda v: self.set_alpha(v / 100.0))
+        alpha_layout.addWidget(self.alpha_slider)
+        layout.addLayout(alpha_layout)
+
     def _on_color(self, color):
         try:
             r, g, b, _ = text_to_rgba(color)
@@ -72,6 +86,13 @@ class LineItem(BaseItem):
         self.alpha = float(alpha)
         self.rgb = (*self.rgb[:3], self.alpha)
         self.notify_changed()
+
+    def save_setting(self):
+        return {'alpha': float(self.alpha)}
+
+    def load_setting(self, setting):
+        if setting and 'alpha' in setting:
+            self.set_alpha(setting['alpha'])
 
     def set_data(self, data, append=False):
         self.mutex.acquire()
