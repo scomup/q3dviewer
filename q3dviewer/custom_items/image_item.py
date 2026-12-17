@@ -109,11 +109,12 @@ class ImageLabel(QLabel):
         if self._drag_offset is not None and event.buttons() & Qt.LeftButton:
             subwindow = self._subwindow()
             if subwindow is not None:
-                parent = subwindow.parentWidget()
-                subwindow.move(parent.mapFromGlobal(
-                    event.globalPos() - self._drag_offset))
-                event.accept()
-                return
+                mdi = subwindow.mdiArea()
+                if mdi is not None:
+                    subwindow.move(mdi.viewport().mapFromGlobal(
+                        event.globalPos() - self._drag_offset))
+                    event.accept()
+                    return
         if not event.buttons():
             self._set_cursor(self._in_resize_grip(event.pos()))
 
@@ -213,7 +214,7 @@ class ImageItem(BaseItem):
             self.pos = np.array([0, 0])
             return
 
-        parent = self.subwindow.parentWidget()
+        parent = self.subwindow.mdiArea().viewport()
         width = parent.width() - self.subwindow.width()
         height = parent.height() - self.subwindow.height()
         x = width if corner in {'TR', 'BR'} else 0
